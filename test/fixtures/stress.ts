@@ -29,7 +29,7 @@ function printExcerpt(logs: LogEntry[], index: number): void {
 
 async function master(): Promise<void> {
     const numCPUs = os.cpus().length;
-    let logs: string[] = [];
+    const logs: string[] = [];
 
     fs.writeFileSync(`${tmpDir}/foo`, '');
 
@@ -53,7 +53,7 @@ async function master(): Promise<void> {
         let acquired = false;
 
         // Parse & sort logs
-        let parsedLogs: LogEntry[] = logs.map((log) => {
+        const parsedLogs: LogEntry[] = logs.map((log) => {
             const split = log.split(' ');
 
             return { timestamp: Number(split[0]), message: split[1] };
@@ -118,7 +118,7 @@ function worker(): void {
 
         try {
             release = await lockfile.lock(`${tmpDir}/foo`, { lockfilePath: `${tmpDir}/foo.lock` });
-        } catch (err) {
+        } catch {
             process.send!(`${Date.now()} LOCK_BUSY\n`);
             tryLock();
 
