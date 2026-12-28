@@ -13,6 +13,6 @@ fs.rmdirSync(`${tmpDir}/foo.lock`);
 setInterval(() => {}, 1000);
 
 process.on('uncaughtException', (err: any) => {
-    err.code && process.stderr.write(`${err.code}\n\n`);
+    if (err.code) process.stderr.write(`${err.code}\n\n`);
     throw err;
 });

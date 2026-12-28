@@ -1,5 +1,4 @@
 import fs from 'graceful-fs';
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 const clearTimeouts = require('@segment/clear-timeouts');
 import lockfile from '../src/index';
 import unlockAll from './util/unlockAll';

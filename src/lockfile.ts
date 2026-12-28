@@ -498,7 +498,7 @@ export function unlock(
             );
         }
 
-        lockEntry.updateTimeout && clearTimeout(lockEntry.updateTimeout); // Cancel lock mtime update
+        if (lockEntry.updateTimeout) clearTimeout(lockEntry.updateTimeout); // Cancel lock mtime update
         lockEntry.released = true; // Signal the lock has been released
         delete locks[lockKey]; // Delete from locks
 
@@ -586,7 +586,7 @@ onExit(() => {
             if (isLockOurs(entry, entry.options.fs.statSync!(entry.lockfilePath))) {
                 entry.options.fs.rmdirSync!(entry.lockfilePath);
             }
-        } catch (e) {
+        } catch {
             /* Empty */
         }
     }
