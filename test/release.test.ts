@@ -1,5 +1,7 @@
 import fs from 'graceful-fs';
 import lockfile from '../src/index';
+import { getLocks } from '../src/lockfile';
+import { pDefer } from './util/helpers';
 import unlockAll from './util/unlockAll';
 
 const tmpDir = `${__dirname}/tmp`;
@@ -48,6 +50,40 @@ it('should not remove the lockfile if someone else acquired it', async () => {
 
     await expect(release()).rejects.toMatchObject({ code: 'ECOMPROMISED' });
     expect(fs.existsSync(`${tmpDir}/foo.lock`)).toBe(true);
+});
+
+it('preserves a replacement directory with the same mtime on release', async () => {
+    const file = `${tmpDir}/foo`;
+    const lockfilePath = `${file}.lock`;
+    const release = await lockfile.lock(file, { lockfilePath, realpath: false });
+    const mtime = fs.statSync(lockfilePath).mtime;
+
+    const { dev, ino } = fs.statSync(lockfilePath, { bigint: true });
+    expect(getLocks()[file + lockfilePath].identity).toEqual({ dev, ino });
+
+    // Keep the original inode allocated to make replacement unambiguous.
+    fs.renameSync(lockfilePath, `${file}.old`);
+    fs.mkdirSync(lockfilePath);
+    fs.utimesSync(lockfilePath, mtime, mtime);
+    expect(fs.statSync(lockfilePath).mtime.getTime()).toBe(mtime.getTime());
+    await expect(release()).rejects.toMatchObject({ code: 'ECOMPROMISED' });
+    expect(fs.existsSync(lockfilePath)).toBe(true);
+});
+
+it('does not refresh a replacement directory with the same mtime', async () => {
+    const file = `${tmpDir}/foo`;
+    const lockfilePath = `${file}.lock`;
+    const compromised = pDefer<Error>();
+    const onCompromised = compromised.resolve;
+    const release = await lockfile.lock(file, { lockfilePath, realpath: false, update: 1000, onCompromised });
+    const mtime = fs.statSync(lockfilePath).mtime;
+
+    fs.renameSync(lockfilePath, `${file}.old`);
+    fs.mkdirSync(lockfilePath);
+    fs.utimesSync(lockfilePath, mtime, mtime);
+    await expect(compromised.promise).resolves.toMatchObject({ code: 'ECOMPROMISED' });
+    expect(fs.statSync(lockfilePath).mtime.getTime()).toBe(mtime.getTime());
+    await expect(release()).rejects.toMatchObject({ code: 'ERELEASED' });
 });
 
 it('should not release a newer lock on the same file', async () => {

@@ -823,7 +823,7 @@ it('should probe the mtime precision of each volume', async () => {
     const handleCompromised = jest.fn();
 
     await lockfile.lock(`${tmpDir}/foo`, { fs: customFs as any, lockfilePath: `${tmpDir}/foo.lock` });
-    await lockfile.lock(`${tmpDir}/bar`, {
+    const releaseBar = await lockfile.lock(`${tmpDir}/bar`, {
         fs: customFs as any,
         update: 1000,
         onCompromised: handleCompromised,
@@ -833,6 +833,9 @@ it('should probe the mtime precision of each volume', async () => {
     await delay(3000);
 
     expect(handleCompromised).not.toHaveBeenCalled();
+    // Use the same emulated device for release. The general teardown
+    // helper uses the real fs, which correctly reports a different device.
+    await releaseBar();
 });
 
 it('should allow ceil\'ed second precision mtime', async () => {

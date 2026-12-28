@@ -1,6 +1,7 @@
 import fs from 'graceful-fs';
 import lockfile from '../src/index';
 import { toSync } from '../src/adapter';
+import { getLocks } from '../src/lockfile';
 import unlockAll from './util/unlockAll';
 import { delay, pDefer } from './util/helpers';
 
@@ -28,6 +29,44 @@ describe('.lockSync()', () => {
         release();
 
         expect(fs.existsSync(`${tmpDir}/foo.lock`)).toBe(false);
+    });
+
+    it('uses the original receiver for inherited sync filesystem methods', () => {
+        const file = `${tmpDir}/foo`;
+        const lockfilePath = `${file}.lock`;
+        const inherited = Object.create(fs);
+        const release = lockfile.lockSync(file, { fs: inherited, lockfilePath, realpath: false });
+        release();
+        expect(fs.existsSync(lockfilePath)).toBe(false);
+    });
+
+    it('can unlock when a custom statSync omits identity fields available during acquisition', async () => {
+        const file = `${tmpDir}/foo`;
+        const lockfilePath = `${file}.lock`;
+        const custom = {
+            ...fs,
+            statSync: (path: string) => ({ mtime: fs.statSync(path).mtime }),
+        };
+        const options = { fs: custom as unknown as typeof fs, realpath: false, lockfilePath };
+        await lockfile.lock(file, options);
+        lockfile.unlockSync(file, options);
+        expect(fs.existsSync(lockfilePath)).toBe(false);
+    });
+
+    it('preserves a replacement with the same mtime on sync release', () => {
+        const file = `${tmpDir}/foo`;
+        const lockfilePath = `${file}.lock`;
+        const release = lockfile.lockSync(file, { lockfilePath, realpath: false });
+        const mtime = fs.statSync(lockfilePath).mtime;
+        const { dev, ino } = fs.statSync(lockfilePath, { bigint: true });
+        expect(getLocks()[file + lockfilePath].identity).toEqual({ dev, ino });
+
+        fs.renameSync(lockfilePath, `${file}.old`);
+        fs.mkdirSync(lockfilePath);
+        fs.utimesSync(lockfilePath, mtime, mtime);
+        expect(fs.statSync(lockfilePath).mtime.getTime()).toBe(mtime.getTime());
+        expect(() => release()).toThrow(/compromised/);
+        expect(fs.existsSync(lockfilePath)).toBe(true);
     });
 
     it('should fail if the lock is already acquired', () => {

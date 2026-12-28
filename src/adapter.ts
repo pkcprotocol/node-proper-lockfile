@@ -1,7 +1,7 @@
 import fs from 'graceful-fs';
 import { LockFileFs } from './types';
 
-// Marks an fs created by createSyncFs, whose methods call back synchronously
+// Preserve the original receiver, including methods inherited from a prototype.
 export const syncFs = Symbol('syncFs');
 
 function createSyncFs(inputFs: LockFileFs): LockFileFs {
@@ -23,7 +23,7 @@ function createSyncFs(inputFs: LockFileFs): LockFileFs {
         };
     });
 
-    newFs[syncFs] = true;
+    newFs[syncFs] = inputFs;
 
     return newFs as LockFileFs;
 }
