@@ -1,5 +1,11 @@
 # Changelog
 
+## [4.2.2](https://github.com/pkcprotocol/node-proper-lockfile/compare/v4.2.1...v4.2.2) (2026-12-28)
+
+### Bug Fixes
+
+* keep lock ownership intact across release, update and stale takeover ([#1](https://github.com/pkcprotocol/node-proper-lockfile/issues/1)) ([9bf682e](https://github.com/pkcprotocol/node-proper-lockfile/commit/9bf682e6f70b492a1c3643533c9456726f75ac1f)), closes [#2](https://github.com/pkcprotocol/node-proper-lockfile/issues/2)
+
 ## [4.2.1](https://github.com/pkcprotocol/node-proper-lockfile/compare/v4.2.0...v4.2.1) (2026-04-17)
 
 ### Bug Fixes
