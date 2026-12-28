@@ -1,5 +1,11 @@
 # Changelog
 
+## [4.2.4](https://github.com/pkcprotocol/node-proper-lockfile/compare/v4.2.3...v4.2.4) (2026-12-28)
+
+### Bug Fixes
+
+* preserve replacement locks with matching timestamps ([#4](https://github.com/pkcprotocol/node-proper-lockfile/issues/4)) ([59d06dd](https://github.com/pkcprotocol/node-proper-lockfile/commit/59d06dddb811b17618af17fb961188da32ef8f2b))
+
 ## [4.2.3](https://github.com/pkcprotocol/node-proper-lockfile/compare/v4.2.2...v4.2.3) (2026-12-28)
 
 ## [4.2.2](https://github.com/pkcprotocol/node-proper-lockfile/compare/v4.2.1...v4.2.2) (2026-12-28)
