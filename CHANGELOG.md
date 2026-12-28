@@ -1,5 +1,7 @@
 # Changelog
 
+## [4.2.3](https://github.com/pkcprotocol/node-proper-lockfile/compare/v4.2.2...v4.2.3) (2026-12-28)
+
 ## [4.2.2](https://github.com/pkcprotocol/node-proper-lockfile/compare/v4.2.1...v4.2.2) (2026-12-28)
 
 ### Bug Fixes
