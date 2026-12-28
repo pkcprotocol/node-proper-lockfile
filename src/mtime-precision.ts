@@ -1,11 +1,11 @@
-import { LockFileFs } from './types';
+import { LockCallback, LockFileFs } from './types';
 
 const cacheSymbol = Symbol();
 
 export function probe(
     file: string,
     fs: LockFileFs,
-    callback: (err: Error | null, mtime?: Date, precision?: string) => void,
+    callback: LockCallback,
 ): void {
     const cache: Map<number, string> | undefined = (fs as any)[cacheSymbol];
 
@@ -23,7 +23,7 @@ export function probe(
                 return measure(file, fs, callback);
             }
 
-            callback(null, stat.mtime, cachedPrecision);
+            callback(null, stat.mtime, cachedPrecision, { dev: stat.dev, ino: stat.ino });
         });
     }
 
@@ -33,7 +33,7 @@ export function probe(
 function measure(
     file: string,
     fs: LockFileFs,
-    callback: (err: Error | null, mtime?: Date, precision?: string) => void,
+    callback: LockCallback,
 ): void {
     // Set mtime by ceiling Date.now() to seconds + 5ms so that it's "not on the second"
     const mtime = new Date((Math.ceil(Date.now() / 1000) * 1000) + 5);
@@ -62,7 +62,7 @@ function measure(
 
             cache.set(stat.dev, precision);
 
-            callback(null, stat.mtime, precision);
+            callback(null, stat.mtime, precision, { dev: stat.dev, ino: stat.ino });
         });
     });
 }

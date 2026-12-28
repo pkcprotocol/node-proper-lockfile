@@ -7,6 +7,8 @@ import * as mtimePrecision from './mtime-precision';
 import { syncFs } from './adapter';
 import {
     LockFileFs,
+    LockIdentity,
+    LockCallback,
     LockEntry,
     ResolvedLockOptions,
     LockOptions,
@@ -41,7 +43,7 @@ function resolveCanonicalPath(
 function acquireLock(
     file: string,
     options: ResolvedLockOptions,
-    callback: (err: Error | null, mtime?: Date, mtimePrecision?: string) => void,
+    callback: LockCallback,
 ): void {
     const lockfilePath = getLockFile(file, options);
 
@@ -53,7 +55,7 @@ function acquireLock(
             return mtimePrecision.probe(
                 lockfilePath,
                 options.fs,
-                (err, mtime, precision) => {
+                (err, mtime, precision, identity) => {
                     // If it failed, try to remove the lock..
                     /* istanbul ignore if */
                     if (err) {
@@ -61,7 +63,7 @@ function acquireLock(
                         return callback(err);
                     }
 
-                    callback(null, mtime, precision);
+                    callback(null, mtime, precision, identity);
                 },
             );
         }
@@ -117,7 +119,7 @@ function acquireLock(
 function takeOverLock(
     file: string,
     options: ResolvedLockOptions,
-    callback: (err: Error | null, mtime?: Date, mtimePrecision?: string) => void,
+    callback: LockCallback,
 ): void {
     const lockfilePath = getLockFile(file, options);
     const guardPath = `${path.resolve(lockfilePath)}.takeover`;
@@ -131,8 +133,8 @@ function takeOverLock(
             );
         }
 
-        const done = (err: Error | null, mtime?: Date, precision?: string) => {
-            options.fs.rmdir(guardPath, () => callback(err, mtime, precision));
+        const done: LockCallback = (err, mtime, precision, identity) => {
+            options.fs.rmdir(guardPath, () => callback(err, mtime, precision, identity));
         };
 
         // Skip stale check to avoid recursiveness
@@ -191,8 +193,12 @@ function isLockStale(stat: { mtime: Date }, options: { stale: number }): boolean
     return stat.mtime.getTime() < Date.now() - options.stale;
 }
 
-// Whether the lockfile still carries this lock's mtime, so nobody else took it over
-function isLockOurs(lock: LockEntry, stat: { mtime: Date }): boolean {
+// A replacement can share the timestamp of our last heartbeat. Compare
+// directory identity from the precision probe too, when provided by the fs.
+function isLockOurs(lock: LockEntry, stat: LockIdentity & { mtime: Date }): boolean {
+    if (lock.identity?.dev !== undefined && lock.identity.dev !== stat.dev) return false;
+    if (lock.identity?.ino !== undefined && lock.identity.ino !== stat.ino) return false;
+
     const mtime = stat.mtime.getTime();
 
     return mtime === lock.mtime.getTime() || mtime === lock.pendingMtime?.getTime();
@@ -255,9 +261,7 @@ function updateLock(file: string, lock: LockEntry): void {
                 return updateLock(file, lock);
             }
 
-            const isMtimeOurs = lock.mtime.getTime() === stat.mtime.getTime();
-
-            if (!isMtimeOurs) {
+            if (!isLockOurs(lock, stat)) {
                 return setLockAsCompromised(
                     file,
                     lock,
@@ -393,7 +397,7 @@ export function lock(
         const operation = retry.operation(opts.retries as RetryOptions);
 
         operation.attempt(() => {
-            acquireLock(file, opts, (err, mtime, precision) => {
+            acquireLock(file, opts, (err, mtime, precision, identity) => {
                 if (operation.retry(err!)) {
                     return;
                 }
@@ -408,6 +412,7 @@ export function lock(
                     lockfilePath: getLockFile(file, opts),
                     file,
                     mtime: mtime!,
+                    identity,
                     pendingMtime: null,
                     afterUpdate: null,
                     mtimePrecision: precision!,

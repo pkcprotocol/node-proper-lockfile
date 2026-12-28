@@ -53,16 +53,17 @@ This library is similar to [lockfile](https://github.com/isaacs/lockfile) but th
 
 `proper-lockfile` does not detect cases in which:
 
-- A `lockfile` is manually removed and someone else acquires the lock right after
+- A lock is replaced between the final ownership check and the filesystem operation, or the replacement reuses all available identifiers and the same timestamp
 - Different `stale`/`update` values are being used for the same file, possibly causing two locks to be acquired on the same file
 
 `proper-lockfile` detects cases in which:
 
+- A different device, inode or modification time is observed during refresh, release or exit cleanup. Custom filesystems without device and inode information use the timestamp check alone.
 - Updates to the `lockfile` fail
 - Updates take longer than expected, possibly causing the lock to become stale for a certain amount of time
 
 
-As you see, the first two are a consequence of bad usage. Technically, it was possible to detect the first two but it would introduce complexity and eventual race conditions.
+Keep `stale` and `update` consistent across clients. Avoid removing live locks. The check and the filesystem operation are separate.
 
 
 ## Usage

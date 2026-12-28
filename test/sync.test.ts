@@ -30,6 +30,20 @@ describe('.lockSync()', () => {
         expect(fs.existsSync(`${tmpDir}/foo.lock`)).toBe(false);
     });
 
+    it('preserves a replacement with the same mtime on sync release', () => {
+        const file = `${tmpDir}/foo`;
+        const lockfilePath = `${file}.lock`;
+        const release = lockfile.lockSync(file, { lockfilePath, realpath: false });
+        const mtime = fs.statSync(lockfilePath).mtime;
+
+        fs.renameSync(lockfilePath, `${file}.old`);
+        fs.mkdirSync(lockfilePath);
+        fs.utimesSync(lockfilePath, mtime, mtime);
+        expect(fs.statSync(lockfilePath).mtime.getTime()).toBe(mtime.getTime());
+        expect(() => release()).toThrow(/compromised/);
+        expect(fs.existsSync(lockfilePath)).toBe(true);
+    });
+
     it('should fail if the lock is already acquired', () => {
         fs.writeFileSync(`${tmpDir}/foo`, '');
 

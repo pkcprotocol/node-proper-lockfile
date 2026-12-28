@@ -45,7 +45,14 @@ export interface UnlockOptions {
     lockfilePath: string;
 }
 
+// Some custom file systems expose timestamps without a device or inode.
+export interface LockIdentity {
+    dev?: number;
+    ino?: number;
+}
+
 export interface LockEntry {
+    identity?: LockIdentity;
     lockfilePath: string;
     file: string;
     mtime: Date;
@@ -74,6 +81,6 @@ export interface ResolvedLockOptions {
 export type ReleaseFunction = () => Promise<void>;
 export type ReleaseFunctionSync = () => void;
 
-export type LockCallback = (err: Error | null, mtime?: Date, mtimePrecision?: string) => void;
+export type LockCallback = (err: Error | null, mtime?: Date, mtimePrecision?: string, identity?: LockIdentity) => void;
 export type UnlockCallback = (err?: Error | null) => void;
 export type CheckCallback = (err: Error | null, isLocked?: boolean) => void;
