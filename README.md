@@ -58,7 +58,7 @@ This library is similar to [lockfile](https://github.com/isaacs/lockfile) but th
 
 `proper-lockfile` detects cases in which:
 
-- A different device, inode or modification time is observed during refresh, release or exit cleanup. Custom filesystems without device and inode information use the timestamp check alone.
+- A different device, inode or modification time is observed during refresh, release or exit cleanup. The built-in filesystem reads exact device and inode numbers. For custom filesystems, the check compares each identifier available in both snapshots and otherwise relies on the timestamp. Custom implementations should expose large identifiers as bigints to avoid rounding.
 - Updates to the `lockfile` fail
 - Updates take longer than expected, possibly causing the lock to become stale for a certain amount of time
 

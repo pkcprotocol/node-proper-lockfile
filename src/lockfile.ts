@@ -1,3 +1,4 @@
+import { lockStat, lockStatSync } from './lock-stat';
 import path from 'path';
 import fs from 'graceful-fs';
 import retry from 'retry';
@@ -196,8 +197,11 @@ function isLockStale(stat: { mtime: Date }, options: { stale: number }): boolean
 // A replacement can share the timestamp of our last heartbeat. Compare
 // directory identity from the precision probe too, when provided by the fs.
 function isLockOurs(lock: LockEntry, stat: LockIdentity & { mtime: Date }): boolean {
-    if (lock.identity?.dev !== undefined && lock.identity.dev !== stat.dev) return false;
-    if (lock.identity?.ino !== undefined && lock.identity.ino !== stat.ino) return false;
+    for (const field of ['dev', 'ino'] as const) {
+        const original = lock.identity?.[field];
+        const current = stat[field];
+        if (original !== undefined && current !== undefined && String(original) !== String(current)) return false;
+    }
 
     const mtime = stat.mtime.getTime();
 
@@ -236,7 +240,7 @@ function updateLock(file: string, lock: LockEntry): void {
 
         // Stat the file to check if mtime is still ours
         // If it is, we can still recover from a system sleep or a busy event loop
-        options.fs.stat(lock.lockfilePath, (err: any, stat: any) => {
+        lockStat(options.fs, lock.lockfilePath, (err: any, stat: any) => {
             // Ignore if the lock was released while the stat was in flight
             if (lock.released) {
                 return;
@@ -509,7 +513,7 @@ export function unlock(
 
         // Only remove the lockfile if it is still ours: if it went stale and someone else
         // acquired it, removing it would release their lock
-        const removeIfOurs = () => opts.fs.stat(getLockFile(file, opts), (err: any, stat: any) => {
+        const removeIfOurs = () => lockStat(opts.fs, getLockFile(file, opts), (err: any, stat: any) => {
             if (err) {
                 // Nothing to remove if it is already gone
                 return err.code === 'ENOENT' ? callback!() : callback!(err);
@@ -588,7 +592,7 @@ onExit(() => {
     for (const entry of Object.values(locks)) {
         try {
             // Leave the lockfile alone if someone else acquired it after it went stale
-            if (isLockOurs(entry, entry.options.fs.statSync!(entry.lockfilePath))) {
+            if (isLockOurs(entry, lockStatSync(entry.options.fs, entry.lockfilePath))) {
                 entry.options.fs.rmdirSync!(entry.lockfilePath);
             }
         } catch {

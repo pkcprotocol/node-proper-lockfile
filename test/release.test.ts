@@ -1,5 +1,7 @@
 import fs from 'graceful-fs';
 import lockfile from '../src/index';
+import { getLocks } from '../src/lockfile';
+import { pDefer } from './util/helpers';
 import unlockAll from './util/unlockAll';
 
 const tmpDir = `${__dirname}/tmp`;
@@ -56,6 +58,9 @@ it('preserves a replacement directory with the same mtime on release', async () 
     const release = await lockfile.lock(file, { lockfilePath, realpath: false });
     const mtime = fs.statSync(lockfilePath).mtime;
 
+    const { dev, ino } = fs.statSync(lockfilePath, { bigint: true });
+    expect(getLocks()[file + lockfilePath].identity).toEqual({ dev, ino });
+
     // Keep the original inode allocated to make replacement unambiguous.
     fs.renameSync(lockfilePath, `${file}.old`);
     fs.mkdirSync(lockfilePath);
@@ -68,15 +73,15 @@ it('preserves a replacement directory with the same mtime on release', async () 
 it('does not refresh a replacement directory with the same mtime', async () => {
     const file = `${tmpDir}/foo`;
     const lockfilePath = `${file}.lock`;
-    const onCompromised = jest.fn();
+    const compromised = pDefer<Error>();
+    const onCompromised = compromised.resolve;
     const release = await lockfile.lock(file, { lockfilePath, realpath: false, update: 1000, onCompromised });
     const mtime = fs.statSync(lockfilePath).mtime;
 
     fs.renameSync(lockfilePath, `${file}.old`);
     fs.mkdirSync(lockfilePath);
     fs.utimesSync(lockfilePath, mtime, mtime);
-    await new Promise(resolve => setTimeout(resolve, 1500));
-    expect(onCompromised).toHaveBeenCalledWith(expect.objectContaining({ code: 'ECOMPROMISED' }));
+    await expect(compromised.promise).resolves.toMatchObject({ code: 'ECOMPROMISED' });
     expect(fs.statSync(lockfilePath).mtime.getTime()).toBe(mtime.getTime());
     await expect(release()).rejects.toMatchObject({ code: 'ERELEASED' });
 });

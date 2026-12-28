@@ -1,3 +1,4 @@
+import { lockStat } from './lock-stat';
 import { LockCallback, LockFileFs } from './types';
 
 const cacheSymbol = Symbol();
@@ -7,10 +8,10 @@ export function probe(
     fs: LockFileFs,
     callback: LockCallback,
 ): void {
-    const cache: Map<number, string> | undefined = (fs as any)[cacheSymbol];
+    const cache: Map<number | bigint | undefined, string> | undefined = (fs as any)[cacheSymbol];
 
     if (cache) {
-        return fs.stat(file, (err: NodeJS.ErrnoException | null, stat?: any) => {
+        return lockStat(fs, file, (err: NodeJS.ErrnoException | null, stat?: any) => {
             /* istanbul ignore if */
             if (err) {
                 return callback(err);
@@ -44,7 +45,7 @@ function measure(
             return callback(err);
         }
 
-        fs.stat(file, (err: NodeJS.ErrnoException | null, stat?: any) => {
+        lockStat(fs, file, (err: NodeJS.ErrnoException | null, stat?: any) => {
             /* istanbul ignore if */
             if (err) {
                 return callback(err);
@@ -53,7 +54,7 @@ function measure(
             const precision = stat.mtime.getTime() % 1000 === 0 ? 's' : 'ms';
 
             // Cache the precision per device in a non-enumerable way
-            let cache: Map<number, string> | undefined = (fs as any)[cacheSymbol];
+            let cache: Map<number | bigint | undefined, string> | undefined = (fs as any)[cacheSymbol];
 
             if (!cache) {
                 cache = new Map();

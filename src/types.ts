@@ -47,8 +47,8 @@ export interface UnlockOptions {
 
 // Some custom file systems expose timestamps without a device or inode.
 export interface LockIdentity {
-    dev?: number;
-    ino?: number;
+    dev?: number | bigint;
+    ino?: number | bigint;
 }
 
 export interface LockEntry {
